@@ -11,6 +11,13 @@ const ApplicationSchema = new mongoose.Schema(
       enum: ["pending", "accepted", "rejected"],
       default: "pending",
     },
+
+    // Demo payment (no real money moves)
+    paymentStatus: { type: String, enum: ["unpaid", "paid", "received"], default: "unpaid" },
+    paidAmount: { type: Number, default: 0 },
+    paymentRef: { type: String, default: "" },
+    paidAt: { type: Date, default: null },
+    receivedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

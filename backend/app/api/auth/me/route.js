@@ -15,6 +15,7 @@ export async function GET() {
       skills: user.skills,
       bio: user.bio,
       portfolio: user.portfolio,
+      upiId: user.upiId || "",
       clubName: user.clubName,
     },
   });

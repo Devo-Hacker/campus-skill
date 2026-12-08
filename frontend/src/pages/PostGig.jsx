@@ -14,7 +14,7 @@ export default function PostGig() {
   const navigate = useNavigate();
   const [form, setForm] = useState({
     title: "", description: "", category: "design", skills: "",
-    budgetType: "unpaid", budgetAmount: "", deadline: "",
+    budgetType: "unpaid", budgetAmount: "", slots: "1", deadline: "",
   });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,6 +35,7 @@ export default function PostGig() {
         skillsRequired: form.skills.split(",").map((s) => s.trim()).filter(Boolean),
         budgetType: form.budgetType,
         budgetAmount: Number(form.budgetAmount) || 0,
+        slots: Number(form.slots),
         deadline: form.deadline,
       });
       navigate(`/manage/${res.gig._id}`);
@@ -44,6 +45,9 @@ export default function PostGig() {
       setBusy(false);
     }
   }
+
+  const slots = Number(form.slots) || 0;
+  const amount = Number(form.budgetAmount) || 0;
 
   return (
     <div className="container narrow-lg">
@@ -70,6 +74,13 @@ export default function PostGig() {
         <input name="skills" placeholder="Comma separated, e.g. Figma, Photoshop"
           value={form.skills} onChange={update} />
 
+        <label>Students needed</label>
+        <input name="slots" type="number" min="1" max="20" step="1" value={form.slots}
+          onChange={update} required />
+        <p className="hint">
+          How many students you want to hire (1 to 20). You can change this later while hiring is open.
+        </p>
+
         <label>Budget</label>
         <select name="budgetType" value={form.budgetType} onChange={update}>
           <option value="unpaid">Unpaid</option>
@@ -77,8 +88,15 @@ export default function PostGig() {
           <option value="certificate">Certificate</option>
         </select>
         {form.budgetType === "paid" && (
-          <input name="budgetAmount" type="number" min="1" placeholder="Amount in ₹"
-            value={form.budgetAmount} onChange={update} required />
+          <>
+            <input name="budgetAmount" type="number" min="1" step="1"
+              placeholder="Amount per student in ₹"
+              value={form.budgetAmount} onChange={update} required />
+            {slots > 1 && amount > 0 && (
+              <p className="hint">Total for {slots} students: ₹{slots * amount}</p>
+            )}
+            <p className="hint">You pay each student after you mark the gig as completed.</p>
+          </>
         )}
 
         <label>Deadline</label>

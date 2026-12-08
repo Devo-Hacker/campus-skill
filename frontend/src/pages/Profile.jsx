@@ -14,6 +14,7 @@ export default function Profile() {
     bio: user.bio || "",
     skills: (user.skills || []).join(", "),
     portfolio: (user.portfolio || []).join("\n"),
+    upiId: user.upiId || "",
   });
   const [msg, setMsg] = useState({ type: "", text: "" });
   const [busy, setBusy] = useState(false);
@@ -31,6 +32,7 @@ export default function Profile() {
       if (isStudent) {
         payload.skills = form.skills.split(",").map((s) => s.trim()).filter(Boolean);
         payload.portfolio = form.portfolio.split("\n").map((s) => s.trim()).filter(Boolean);
+        payload.upiId = form.upiId;
       } else {
         payload.clubName = form.clubName;
       }
@@ -92,6 +94,13 @@ export default function Profile() {
             <textarea name="portfolio" rows="4" value={form.portfolio} onChange={update}
               placeholder={"https://behance.net/yourname\nhttps://github.com/yourname"} />
             <p className="hint">One link per line.</p>
+
+            <label>UPI ID for payments (demo)</label>
+            <input name="upiId" value={form.upiId} onChange={update} maxLength={60}
+              placeholder="yourname@upi" />
+            <p className="hint">
+              Clubs see this when they pay you. It is a demo field, no real payment happens.
+            </p>
           </>
         )}
 

@@ -24,7 +24,7 @@ export async function GET() {
           { $sort: { openGigs: -1 } },
           { $limit: 3 },
         ]),
-        Gig.find({})
+        Gig.find({ hiddenByClub: { $ne: true } })
           .sort({ updatedAt: -1 })
           .limit(5)
           .populate("postedBy", "name clubName")

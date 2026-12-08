@@ -1,0 +1,66 @@
+/* ---------- Payments, spots, history (added on top of index.css / pages.css) ---------- */
+
+.status.paid { background: #fef08a; }
+.status.received { background: #bbf7d0; }
+.status.unpaid { background: #fecaca; }
+
+.demo-tag {
+  display: inline-block; background: #fde68a; border: 2px solid var(--ink); border-radius: 999px;
+  padding: 2px 10px; font-size: 0.72rem; font-weight: 700; color: var(--ink);
+}
+
+.pay-panel {
+  margin-top: 12px; padding: 16px; background: #fffbea; border: 2px dashed var(--ink);
+  border-radius: 16px; display: flex; gap: 20px; flex-wrap: wrap; align-items: center;
+}
+.pay-panel .pay-info { flex: 1; min-width: 200px; }
+.pay-panel .pay-info p { margin: 4px 0; }
+.qr-box {
+  background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 8px;
+  box-shadow: 3px 3px 0 var(--ink); line-height: 0; flex-shrink: 0;
+}
+.pay-amount { font-family: var(--head); font-size: 1.8rem; font-weight: 800; margin: 2px 0; }
+.pay-block { margin-top: 12px; padding-top: 12px; border-top: 1.5px dashed #d9d4f2; }
+.pay-line { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.review-box {
+  margin-top: 12px; padding: 14px; background: #f7f4ff; border: 2px solid var(--ink);
+  border-radius: 14px;
+}
+.review-box h4 { margin: 0 0 6px; font-size: 1rem; }
+.review-box .stars { margin-bottom: 6px; }
+.review-box textarea {
+  width: 100%; padding: 10px 12px; border: 2px solid var(--ink); border-radius: 12px;
+  font-family: inherit; font-size: 0.95rem; margin-bottom: 8px; resize: vertical;
+}
+
+.spots-panel {
+  margin-top: 14px; padding: 14px; background: #f1ecff; border: 2px solid var(--ink);
+  border-radius: 14px;
+}
+.spots-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.progress {
+  height: 12px; background: #fff; border: 2px solid var(--ink); border-radius: 999px;
+  overflow: hidden; margin: 8px 0;
+}
+.progress > span { display: block; height: 100%; background: var(--lime); }
+.slot-form { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.slot-form input {
+  width: 84px; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 12px;
+  font-size: 0.95rem; font-family: inherit;
+}
+
+.history-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 4px 0 14px; }
+.history-bar input {
+  flex: 1; min-width: 200px; padding: 10px 14px; border: 2px solid var(--ink);
+  border-radius: 14px; font-size: 0.95rem; font-family: inherit; background: #fff;
+}
+.history-note { font-size: 0.85rem; color: var(--muted); margin: 0 0 12px; }
+.flag {
+  display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.76rem;
+  font-weight: 600; border: 1.5px solid var(--ink); background: #fde68a;
+}
+.flag.ok { background: #bbf7d0; }
+.flag.bad { background: #fecaca; }
+.btn:disabled.btn-danger { opacity: 0.45; }
+.stack { display: flex; flex-direction: column; gap: 6px; }

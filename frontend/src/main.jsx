@@ -5,6 +5,7 @@ import App from "./App";
 import { AuthProvider } from "./context/AuthContext";
 import "./index.css";
 import "./pages.css";
+import "./extras.css";
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>

@@ -5,7 +5,7 @@ const NotificationSchema = new mongoose.Schema(
     user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
     type: {
       type: String,
-      enum: ["applied", "accepted", "rejected", "completed", "reviewed", "cancelled"],
+      enum: ["applied", "accepted", "rejected", "completed", "reviewed", "cancelled", "paid", "received"],
       required: true,
     },
     message: { type: String, required: true },

@@ -12,6 +12,8 @@ const SORTS = {
   budget: { budgetAmount: -1, createdAt: -1 },
 };
 
+const BUDGET_TYPES = ["paid", "unpaid", "certificate"];
+
 // GET /api/gigs?category=&budgetType=&search=&club=&status=&sort=&page=&limit=
 export async function GET(req) {
   try {
@@ -27,7 +29,8 @@ export async function GET(req) {
     const page = Math.max(1, parseInt(searchParams.get("page")) || 1);
     const limit = Math.min(50, Math.max(1, parseInt(searchParams.get("limit")) || 24));
 
-    const filter = {};
+    // Gigs a club removed from its history never show publicly
+    const filter = { hiddenByClub: { $ne: true } };
     if (category) filter.category = category;
     if (budgetType) filter.budgetType = budgetType;
     if (club && mongoose.Types.ObjectId.isValid(club)) filter.postedBy = club;
@@ -49,17 +52,29 @@ export async function GET(req) {
       Gig.countDocuments(filter),
     ]);
 
-    // How many students applied to each gig
-    const counts = await Application.aggregate([
+    // Applicants and filled spots for each gig
+    const rows = await Application.aggregate([
       { $match: { gig: { $in: gigs.map((g) => g._id) } } },
-      { $group: { _id: "$gig", n: { $sum: 1 } } },
+      {
+        $group: {
+          _id: "$gig",
+          total: { $sum: 1 },
+          accepted: { $sum: { $cond: [{ $eq: ["$status", "accepted"] }, 1, 0] } },
+        },
+      },
     ]);
-    const countById = Object.fromEntries(counts.map((c) => [c._id.toString(), c.n]));
+    const byId = Object.fromEntries(rows.map((r) => [r._id.toString(), r]));
 
-    const result = gigs.map((g) => ({
-      ...g.toObject(),
-      applicantsCount: countById[g._id.toString()] || 0,
-    }));
+    const result = gigs.map((g) => {
+      const row = byId[g._id.toString()] || { total: 0, accepted: 0 };
+      const slots = g.slots || 1;
+      return {
+        ...g.toObject(),
+        slots,
+        applicantsCount: row.total,
+        spotsLeft: Math.max(0, slots - row.accepted),
+      };
+    });
 
     return NextResponse.json({ gigs: result, total, page, hasMore: page * limit < total });
   } catch (err) {
@@ -77,12 +92,27 @@ export async function POST(req) {
       return NextResponse.json({ error: "Only clubs can post gigs" }, { status: 403 });
     }
 
-    const { title, description, category, skillsRequired, budgetType, budgetAmount, deadline } =
-      await req.json();
+    const body = await req.json().catch(() => ({}));
+    const { title, description, category, skillsRequired, budgetAmount, deadline } = body;
+    const budgetType = body.budgetType || "unpaid";
 
     if (!title || !description || !category || !deadline) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
     }
+    if (!BUDGET_TYPES.includes(budgetType)) {
+      return NextResponse.json({ error: "Invalid budget type" }, { status: 400 });
+    }
+
+    const slots = Number(body.slots ?? 1);
+    if (!Number.isInteger(slots) || slots < 1 || slots > 20) {
+      return NextResponse.json({ error: "Students needed must be between 1 and 20" }, { status: 400 });
+    }
+
+    const amount = budgetType === "paid" ? Number(budgetAmount) : 0;
+    if (budgetType === "paid" && !(amount > 0)) {
+      return NextResponse.json({ error: "Enter the amount for a paid gig" }, { status: 400 });
+    }
+
     const dl = new Date(deadline);
     if (isNaN(dl.getTime()) || dl < startOfToday()) {
       return NextResponse.json({ error: "Deadline cannot be in the past" }, { status: 400 });
@@ -93,16 +123,20 @@ export async function POST(req) {
       title,
       description,
       category,
-      skillsRequired: skillsRequired || [],
+      skillsRequired: Array.isArray(skillsRequired) ? skillsRequired.map(String) : [],
       budgetType,
-      budgetAmount: budgetType === "paid" ? budgetAmount || 0 : 0,
+      budgetAmount: amount,
+      slots,
       deadline: dl,
       postedBy: user._id,
     });
 
     return NextResponse.json({ gig }, { status: 201 });
   } catch (err) {
+    if (err.name === "ValidationError") {
+      return NextResponse.json({ error: err.message }, { status: 400 });
+    }
     console.error(err);
-    return NextResponse.json({ error: err.message || "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }

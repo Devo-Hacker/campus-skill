@@ -11,6 +11,8 @@ const UserSchema = new mongoose.Schema(
     skills: [String],
     bio: { type: String, default: "" },
     portfolio: [String],
+    // Demo payment ID (shown to the club when it pays you)
+    upiId: { type: String, default: "", trim: true, maxlength: 60 },
 
     // club fields
     clubName: { type: String, default: "" },

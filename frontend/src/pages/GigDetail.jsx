@@ -26,7 +26,7 @@ export default function GigDetail() {
       setData((d) => ({
         ...d,
         applicantsCount: d.applicantsCount + 1,
-        myApplication: { _id: res.application._id, status: "pending" },
+        myApplication: { _id: res.application._id, status: "pending", paymentStatus: "unpaid" },
       }));
     } catch (err) {
       setMsg({ type: "error", text: err.message });
@@ -46,17 +46,41 @@ export default function GigDetail() {
     }
   }
 
+  async function confirmReceived() {
+    setBusy(true);
+    setMsg({ type: "", text: "" });
+    try {
+      const res = await api.post(`/applications/${data.myApplication._id}/confirm`);
+      setData((d) => ({
+        ...d,
+        myApplication: {
+          ...d.myApplication,
+          paymentStatus: res.application.paymentStatus,
+          receivedAt: res.application.receivedAt,
+        },
+      }));
+    } catch (err) {
+      setMsg({ type: "error", text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (error) return <div className="container"><p className="error">{error}</p></div>;
   if (!data) return <div className="container"><p className="muted">Loading…</p></div>;
 
-  const { gig, applicantsCount, myApplication } = data;
+  const { gig, applicantsCount, acceptedCount, hired, myApplication } = data;
+  const slots = gig.slots || 1;
   const club = gig.postedBy?.clubName || gig.postedBy?.name;
   const isOwner = user && String(gig.postedBy?._id) === String(user.id);
   const expired = daysLeft(gig.deadline) < 0;
+  const isPaidGig = gig.budgetType === "paid" && gig.budgetAmount > 0;
+  const budgetLabel =
+    isPaidGig && slots > 1 ? `${budgetText(gig)} per student` : budgetText(gig);
 
   // A plain function (called below), NOT a component, so the form
   // is not re-created on every keystroke and keeps its focus.
-  function renderApplySection() {
+  function renderSideSection() {
     if (isOwner) {
       return (
         <>
@@ -78,30 +102,59 @@ export default function GigDetail() {
     if (user.role !== "student") return <p className="muted">Only students can apply to gigs.</p>;
 
     if (myApplication) {
+      const accepted = myApplication.status === "accepted";
+      const showPayment = accepted && gig.status === "completed" && isPaidGig;
+      const pay = myApplication.paymentStatus;
       return (
         <>
           <div
             className={`notice ${
-              myApplication.status === "accepted"
-                ? "good"
-                : myApplication.status === "rejected"
-                ? "bad"
-                : "warn"
+              accepted ? "good" : myApplication.status === "rejected" ? "bad" : "warn"
             }`}
           >
             {myApplication.status === "pending" && "You applied. The club hasn't decided yet."}
-            {myApplication.status === "accepted" && "You were selected for this gig!"}
+            {accepted && "You were selected for this gig!"}
             {myApplication.status === "rejected" && "The club chose another applicant this time."}
           </div>
+
           {myApplication.status === "pending" && (
             <button className="btn btn-danger btn-sm" onClick={withdraw}>
               Withdraw application
             </button>
           )}
+
+          {showPayment && (
+            <div className="pay-block">
+              <h4 style={{ margin: "0 0 6px" }}>Payment</h4>
+              {pay === "received" ? (
+                <p className="success">
+                  ₹{myApplication.paidAmount || gig.budgetAmount} received and confirmed.
+                </p>
+              ) : pay === "paid" ? (
+                <>
+                  <p>
+                    The club paid you ₹{myApplication.paidAmount || gig.budgetAmount}
+                    {myApplication.paymentRef && <> (ref {myApplication.paymentRef})</>}.
+                    Confirm once you have it.
+                  </p>
+                  <button className="btn btn-lime btn-sm" onClick={confirmReceived} disabled={busy}>
+                    {busy ? "Confirming…" : "I received the payment"}
+                  </button>
+                </>
+              ) : (
+                <p className="muted">Waiting for the club to pay ₹{gig.budgetAmount}.</p>
+              )}
+              <p className="muted small">
+                <span className="demo-tag">Demo</span> No real money moves in this project.
+              </p>
+            </div>
+          )}
+
           {msg.text && <p className="error">{msg.text}</p>}
         </>
       );
     }
+
     if (gig.status !== "open") {
       return <div className="notice">This gig is no longer accepting applications.</div>;
     }
@@ -151,19 +204,20 @@ export default function GigDetail() {
             <>
               <h4 style={{ marginTop: 18 }}>Skills needed</h4>
               <div className="chips">
-                {gig.skillsRequired.map((s) => (
-                  <span key={s} className="chip">{s}</span>
-                ))}
+                {gig.skillsRequired.map((s) => <span key={s} className="chip">{s}</span>)}
               </div>
             </>
           )}
 
-          {gig.hiredStudent && (
+          {hired.length > 0 && (
             <div className="notice good" style={{ marginTop: 18 }}>
               Hired:{" "}
-              <Link to={`/students/${gig.hiredStudent._id}`}>
-                <strong>{gig.hiredStudent.name}</strong>
-              </Link>
+              {hired.map((h, i) => (
+                <span key={h._id}>
+                  {i > 0 && ", "}
+                  <Link to={`/students/${h._id}`}><strong>{h.name}</strong></Link>
+                </span>
+              ))}
             </div>
           )}
         </div>
@@ -171,7 +225,15 @@ export default function GigDetail() {
         <div>
           <div className="card side-card">
             <h3>Gig details</h3>
-            <div className="kv"><span>Budget</span><strong>{budgetText(gig)}</strong></div>
+            <div className="kv"><span>Budget</span><strong>{budgetLabel}</strong></div>
+            <div className="kv">
+              <span>Students needed</span>
+              <strong>
+                {gig.status === "open"
+                  ? `${Math.max(0, slots - acceptedCount)} of ${slots} spots open`
+                  : `${acceptedCount} hired (of ${slots})`}
+              </strong>
+            </div>
             <div className="kv"><span>Deadline</span><strong>{formatDate(gig.deadline)}</strong></div>
             <div className="kv">
               <span>Time left</span>
@@ -182,7 +244,7 @@ export default function GigDetail() {
 
           <div className="card side-card" style={{ marginTop: 18 }}>
             <h3>{myApplication || isOwner ? "Your status" : "Apply for this gig"}</h3>
-            {renderApplySection()}
+            {renderSideSection()}
           </div>
         </div>
       </div>

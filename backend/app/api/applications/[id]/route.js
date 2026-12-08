@@ -5,6 +5,7 @@ import Gig from "@/models/Gig";
 import Application from "@/models/Application";
 import { getCurrentUser } from "@/lib/auth";
 import { notify } from "@/lib/notify";
+import { countAccepted, startWork } from "@/lib/hiring";
 
 // PATCH /api/applications/:id   body: { "status": "accepted" | "rejected" }
 export async function PATCH(req, { params }) {
@@ -16,7 +17,7 @@ export async function PATCH(req, { params }) {
       return NextResponse.json({ error: "Invalid application id" }, { status: 400 });
     }
 
-    const { status } = await req.json();
+    const { status } = await req.json().catch(() => ({}));
     if (!["accepted", "rejected"].includes(status)) {
       return NextResponse.json({ error: "Status must be accepted or rejected" }, { status: 400 });
     }
@@ -32,45 +33,52 @@ export async function PATCH(req, { params }) {
     if (application.status !== "pending") {
       return NextResponse.json({ error: "This application is already decided" }, { status: 400 });
     }
-
-    if (status === "accepted") {
-      if (gig.status !== "open") {
-        return NextResponse.json({ error: "A student is already hired for this gig" }, { status: 400 });
-      }
-      gig.hiredStudent = application.student;
-      gig.status = "in-progress";
-      await gig.save();
-
-      // Auto-reject everyone else who is still pending, and tell them
-      const others = await Application.find({
-        gig: gig._id,
-        _id: { $ne: application._id },
-        status: "pending",
-      }).select("student");
-      await Application.updateMany(
-        { _id: { $in: others.map((o) => o._id) } },
-        { status: "rejected" }
-      );
-      await Promise.all(
-        others.map((o) =>
-          notify(o.student, {
-            type: "rejected",
-            message: `"${gig.title}" went to another applicant`,
-            link: `/gigs/${gig._id}`,
-          })
-        )
-      );
+    if (gig.status !== "open") {
+      return NextResponse.json({ error: "Hiring is closed for this gig" }, { status: 400 });
     }
 
-    application.status = status;
-    await application.save();
+    const slots = gig.slots || 1;
 
+    if (status === "accepted") {
+      const taken = await countAccepted(gig._id);
+      if (taken >= slots) {
+        return NextResponse.json({ error: "All spots for this gig are filled" }, { status: 400 });
+      }
+
+      application.status = "accepted";
+      await application.save();
+
+      // Guard against two accepts landing at the same moment
+      const after = await countAccepted(gig._id);
+      if (after > slots) {
+        application.status = "pending";
+        await application.save();
+        return NextResponse.json({ error: "All spots for this gig are filled" }, { status: 409 });
+      }
+
+      await notify(application.student, {
+        type: "accepted",
+        message: `You were selected for "${gig.title}"!`,
+        link: `/gigs/${gig._id}`,
+      });
+
+      // Last spot filled: close hiring and reject everyone still waiting
+      if (after >= slots) await startWork(gig);
+
+      return NextResponse.json({
+        application,
+        gigStatus: gig.status,
+        accepted: after,
+        slots,
+      });
+    }
+
+    // rejected
+    application.status = "rejected";
+    await application.save();
     await notify(application.student, {
-      type: status,
-      message:
-        status === "accepted"
-          ? `You were selected for "${gig.title}"!`
-          : `Your application for "${gig.title}" was not selected`,
+      type: "rejected",
+      message: `Your application for "${gig.title}" was not selected`,
       link: `/gigs/${gig._id}`,
     });
 

@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { connectDB } from "@/lib/db";
 import Gig from "@/models/Gig";
 import Application from "@/models/Application";
+import Review from "@/models/Review";
 import { getCurrentUser } from "@/lib/auth";
 import { notify } from "@/lib/notify";
 import { startOfToday } from "@/lib/dates";
@@ -20,8 +21,10 @@ export async function POST(req, { params }) {
       return NextResponse.json({ error: "Invalid gig id" }, { status: 400 });
     }
 
-    const { message, portfolioLink } = await req.json();
-    if (!message) return NextResponse.json({ error: "Message is required" }, { status: 400 });
+    const { message, portfolioLink } = await req.json().catch(() => ({}));
+    if (!message || !String(message).trim()) {
+      return NextResponse.json({ error: "Message is required" }, { status: 400 });
+    }
 
     await connectDB();
     const gig = await Gig.findById(id);
@@ -36,7 +39,7 @@ export async function POST(req, { params }) {
     const application = await Application.create({
       gig: id,
       student: user._id,
-      message,
+      message: String(message).trim(),
       portfolioLink: portfolioLink || "",
     });
 
@@ -51,12 +54,16 @@ export async function POST(req, { params }) {
     if (err.code === 11000) {
       return NextResponse.json({ error: "You already applied to this gig" }, { status: 409 });
     }
+    if (err.name === "ValidationError") {
+      return NextResponse.json({ error: err.message }, { status: 400 });
+    }
     console.error(err);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }
 
-// GET /api/gigs/:id/apply  (the club that owns the gig sees applicants)
+// GET /api/gigs/:id/apply  (the club that owns the gig sees applicants,
+// together with each hired student's review and payment status)
 export async function GET(req, { params }) {
   try {
     const { id } = await params;
@@ -73,11 +80,29 @@ export async function GET(req, { params }) {
       return NextResponse.json({ error: "Not your gig" }, { status: 403 });
     }
 
-    const applications = await Application.find({ gig: id })
-      .populate("student", "name email skills bio portfolio")
-      .sort({ createdAt: -1 });
+    const [applications, reviews] = await Promise.all([
+      Application.find({ gig: id })
+        .populate("student", "name email skills bio portfolio upiId")
+        .sort({ createdAt: -1 }),
+      Review.find({ gig: id }).select("student rating comment createdAt"),
+    ]);
 
-    return NextResponse.json({ applications });
+    const reviewByStudent = Object.fromEntries(reviews.map((r) => [r.student.toString(), r]));
+
+    const result = applications.map((a) => {
+      const obj = a.toObject();
+      const sid = a.student?._id?.toString();
+      obj.review = sid && reviewByStudent[sid]
+        ? {
+            rating: reviewByStudent[sid].rating,
+            comment: reviewByStudent[sid].comment,
+            createdAt: reviewByStudent[sid].createdAt,
+          }
+        : null;
+      return obj;
+    });
+
+    return NextResponse.json({ applications: result });
   } catch (err) {
     console.error(err);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
